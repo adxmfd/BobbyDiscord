@@ -1,0 +1,37 @@
+services:
+  bobby-discord-bot:
+    build: .
+    image: bobby-discord-bot:latest
+    container_name: bobby-discord-bot
+    restart: unless-stopped
+    # host networking so Discord voice (UDP) actually works — bridge NAT silently drops the
+    # return packets on the voice handshake and the connection times out at the "connecting" state.
+    # Side effect: ports: mapping below is ignored; admin dashboard binds directly on the host's :9000.
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      # Override the loopback defaults for remote services
+      OLLAMA_URL: ${OLLAMA_URL:-http://127.0.0.1:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b-instruct-q4_K_M}
+      TZ: ${TZ:-America/New_York}
+      ADMIN_PORT: ${ADMIN_PORT:-9000}
+      # voice — Vosk STT + Kokoro TTS endpoints, and the wake-word channel to auto-join
+      VOSK_URL: ${VOSK_URL:-ws://127.0.0.1:2700}
+      KOKORO_URL: ${KOKORO_URL:-http://127.0.0.1:8880}
+      KOKORO_VOICE: ${KOKORO_VOICE:-am_michael}
+      BOBBY_VOICE_AUTO_JOIN_CHANNEL_ID: ${BOBBY_VOICE_AUTO_JOIN_CHANNEL_ID:-}
+      # Alpha Vantage API key for real-time stock quotes. Lives in .env on the host, never in git.
+      # Free tier: 25 requests/day, 5/min. Missing/empty = stock lookup silently disabled.
+      ALPHAVANTAGE_API_KEY: ${ALPHAVANTAGE_API_KEY:-}
+    # ports: section omitted — network_mode: host binds directly on the host's :9000 already
+    volumes:
+      # persistent state (sqlite memory, modlog, panels, etc.) survives rebuilds
+      - ./data:/app/data
+      # google sheets service-account creds (read-only mount)
+      - ./credentials.json:/app/credentials.json:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

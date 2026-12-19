@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>bobby admin</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-actions"><button id="logout-btn" class="ghost">⏻ logout</button></div>
+    <h1>bobby <span class="dim">admin</span></h1>
+    <div class="status-cards">
+      <div class="card" id="card-bot">
+        <div class="card-label">bot</div>
+        <div class="card-value" id="bot-tag">…</div>
+        <div class="card-sub" id="bot-sub">connecting</div>
+      </div>
+      <div class="card" id="card-ollama">
+        <div class="card-label">ollama</div>
+        <div class="card-value" id="ollama-state">…</div>
+        <div class="card-sub" id="ollama-sub"></div>
+      </div>
+      <div class="card" id="card-db">
+        <div class="card-label">memory</div>
+        <div class="card-value" id="db-summary">…</div>
+        <div class="card-sub" id="db-sub"></div>
+      </div>
+      <div class="card" id="card-host">
+        <div class="card-label">host</div>
+        <div class="card-value" id="host-summary">…</div>
+        <div class="card-sub" id="host-sub"></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="ollama">ollama</button>
+    <button class="tab" data-tab="voice">voice</button>
+    <button class="tab" data-tab="moderation">moderation</button>
+    <button class="tab" data-tab="tickets">tickets</button>
+    <button class="tab" data-tab="economy">economy</button>
+    <button class="tab" data-tab="autoroles">auto roles</button>
+    <button class="tab danger-tab" data-tab="danger">danger zone</button>
+  </nav>
+
+  <main>
+    <!-- OLLAMA TAB (overview + users + group + self as sub-tabs) -->
+    <section class="pane active" data-pane="ollama">
+      <nav class="subtabs">
+        <button class="subtab active" data-subtab="overview">overview</button>
+        <button class="subtab" data-subtab="users">users</button>
+        <button class="subtab" data-subtab="group">group</button>
+        <button class="subtab" data-subtab="self">bobby (self)</button>
+      </nav>
+
+      <div class="subpane active" data-subpane="overview">
+      <div class="panel">
+        <h2>controls</h2>
+        <p class="dim small">these mirror the slash commands (<code>/ollama</code>, <code>/bobby</code>, <code>/groupmode</code>).</p>
+        <div class="toggle-grid">
+          <div class="toggle-row">
+            <div>
+              <div class="t-name">ollama mention handler</div>
+              <div class="t-sub">when off, bobby ignores @mentions outside his channel (<code>/ollama enable/disable</code>)</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="ctrl-ollama-enabled"/><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="t-name">bobby chat channel</div>
+              <div class="t-sub">opens/locks the bobby channel for everyone (<code>/bobby toggle</code>)</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="ctrl-bobby-enabled"/><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div>
+              <div class="t-name">group mode</div>
+              <div class="t-sub">in the bobby channel: pings ignored, saying "bobby" triggers him, chimes in every 3-5 messages (<code>/groupmode toggle</code>)</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="ctrl-groupmode-enabled"/><span class="slider"></span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>ollama endpoint</h2>
+        <table class="kv">
+          <tr><td>endpoint</td><td id="oll-endpoint">…</td></tr>
+          <tr><td>reachable</td><td id="oll-reach">…</td></tr>
+          <tr><td>latency</td><td id="oll-latency">…</td></tr>
+          <tr><td>configured model</td><td id="oll-model">…</td></tr>
+          <tr><td>available models</td><td id="oll-models">…</td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>memory snapshot</h2>
+        <table class="kv" id="memory-table">
+          <tr><td>known users</td><td id="mem-users">…</td></tr>
+          <tr><td>user facts</td><td id="mem-userfacts">…</td></tr>
+          <tr><td>self facts (bobby)</td><td id="mem-selffacts">…</td></tr>
+          <tr><td>group facts</td><td id="mem-groupfacts">…</td></tr>
+          <tr><td>known names</td><td id="mem-names">…</td></tr>
+          <tr><td>conversation threads</td><td id="mem-convs">…</td></tr>
+          <tr><td>stored messages</td><td id="mem-msgs">…</td></tr>
+          <tr><td>group buffer entries</td><td id="mem-groupbuf">…</td></tr>
+        </table>
+      </div>
+      </div><!-- /subpane overview -->
+
+      <!-- users sub-tab -->
+      <div class="subpane" data-subpane="users">
+        <aside class="sidebar">
+          <input type="search" id="user-search" placeholder="search users…" />
+          <ul id="user-list" class="user-list"></ul>
+        </aside>
+        <article class="detail" id="user-detail">
+          <div class="empty">select a user on the left</div>
+        </article>
+      </div>
+
+      <!-- group sub-tab -->
+      <div class="subpane" data-subpane="group">
+        <div class="panel">
+          <h2>top talkers <span class="dim small">(bobby's favorite people)</span></h2>
+          <ol id="top-talkers" class="talker-list"></ol>
+        </div>
+        <div class="panel">
+          <h2>group facts <span class="dim small" id="group-channel-id"></span></h2>
+          <div class="add-row">
+            <input type="text" id="group-add-input" placeholder="new group fact…" maxlength="160" />
+            <button id="group-add-btn">add</button>
+          </div>
+          <ul id="group-facts" class="fact-list"></ul>
+          <div class="row-actions">
+            <button class="warn" id="group-clear-btn">clear all group facts</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- bobby (self) sub-tab -->
+      <div class="subpane" data-subpane="self">
+        <div class="panel">
+          <h2>self facts <span class="dim small">(what bobby believes about himself)</span></h2>
+          <div class="add-row">
+            <input type="text" id="self-add-input" placeholder="new self fact…" maxlength="160" />
+            <button id="self-add-btn">add</button>
+          </div>
+          <ul id="self-facts" class="fact-list"></ul>
+          <div class="row-actions">
+            <button class="warn" id="self-clear-btn">clear all self facts</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VOICE TAB -->
+    <section class="pane" data-pane="voice">
+      <div class="panel">
+        <h2>conversation mode</h2>
+        <p class="dim small">"bobby talk to me" starts a one-on-one session, "bobby talk to everyone" a group session — the wake word becomes optional until it ends. the classic "bobby &lt;question&gt;" wake word always works.</p>
+        <div class="toggle-grid">
+          <div class="toggle-row">
+            <div>
+              <div class="t-name">voice conversation mode</div>
+              <div class="t-sub" id="voice-conv-sub">when off, activation phrases are refused and a running session ends. also blocked while the ollama handler is off.</div>
+            </div>
+            <label class="switch"><input type="checkbox" id="ctrl-voice-conversation"/><span class="slider"></span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>voice services</h2>
+        <table class="kv">
+          <tr><td>vosk (speech-to-text)</td><td id="voice-vosk">…</td></tr>
+          <tr><td>kokoro (text-to-speech)</td><td id="voice-kokoro">…</td></tr>
+          <tr><td>last transcript</td><td id="voice-last-stt">…</td></tr>
+        </table>
+      </div>
+
+      <div class="panel">
+        <h2>voice channel</h2>
+        <div id="voice-connections">…</div>
+      </div>
+
+      <div class="panel">
+        <h2>active conversation</h2>
+        <div id="voice-sessions">…</div>
+      </div>
+
+      <div class="panel">
+        <h2>tuning <span class="dim small">(env <code>VOICE_*</code> — see services/voice/config.js)</span></h2>
+        <table class="kv" id="voice-config"></table>
+      </div>
+    </section>
+
+    <!-- MODERATION TAB -->
+    <section class="pane" data-pane="moderation">
+      <div class="panel" id="revive-panel">
+        <h2>chat revive</h2>
+        <div id="revive-state">…</div>
+      </div>
+
+      <div class="panel">
+        <h2>leadership <span class="dim small" id="leadership-count"></span></h2>
+        <div class="table-scroll">
+          <table class="mod-table">
+            <thead><tr><th>member</th><th>roles</th><th>cases</th><th>breakdown</th><th>last action</th><th>recent cases</th></tr></thead>
+            <tbody id="leadership-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>moderators <span class="dim small" id="mod-count"></span></h2>
+        <div class="table-scroll">
+          <table class="mod-table">
+            <thead><tr><th>moderator</th><th>roles</th><th>cases</th><th>breakdown</th><th>last action</th><th>recent cases</th></tr></thead>
+            <tbody id="mod-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" id="mod-roles-panel">
+        <h2>mod roles</h2>
+        <p class="dim small">add Discord role IDs to grant the matching permission tier. <code>Manager</code> can run everything. <code>HMod</code> (head moderator) gets all base mod commands plus the extras you pick. <code>Mod</code> gets the base mod commands. <code>Trial</code> gets only the commands you explicitly allow per-role.</p>
+        <div class="tier-group" data-tier="manager">
+          <div class="tier-header"><span class="tier-name manager">MANAGER</span><span class="dim small">full access</span></div>
+          <ul class="role-chip-list" id="tier-manager-chips"></ul>
+          <div class="add-role-row">
+            <input type="text" id="tier-manager-input" placeholder="role id…" maxlength="20" />
+            <button data-add-tier="manager">add role id</button>
+          </div>
+        </div>
+        <div class="tier-group" data-tier="hmod">
+          <div class="tier-header"><span class="tier-name hmod">HMOD</span><span class="dim small">all mod commands + extras</span><button class="ghost" id="edit-hmod-extras-btn">edit hmod commands</button></div>
+          <ul class="role-chip-list" id="tier-hmod-chips"></ul>
+          <div class="add-role-row">
+            <input type="text" id="tier-hmod-input" placeholder="role id…" maxlength="20" />
+            <button data-add-tier="hmod">add role id</button>
+          </div>
+        </div>
+        <div class="tier-group" data-tier="mod">
+          <div class="tier-header"><span class="tier-name mod">MOD</span><span class="dim small">base mod commands</span></div>
+          <ul class="role-chip-list" id="tier-mod-chips"></ul>
+          <div class="add-role-row">
+            <input type="text" id="tier-mod-input" placeholder="role id…" maxlength="20" />
+            <button data-add-tier="mod">add role id</button>
+          </div>
+        </div>
+        <div class="tier-group" data-tier="trial">
+          <div class="tier-header"><span class="tier-name trial">TRIAL</span><span class="dim small">per-role allowlist (no defaults)</span></div>
+          <ul class="role-chip-list trial-chip-list" id="tier-trial-chips"></ul>
+          <div class="add-role-row">
+            <input type="text" id="tier-trial-input" placeholder="role id…" maxlength="20" />
+            <button data-add-tier="trial">add role id</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>recent cases <span class="dim small" id="case-count"></span></h2>
+        <div class="table-scroll">
+          <table class="case-table">
+            <thead><tr><th>#</th><th>action</th><th>target</th><th>moderator</th><th>reason</th><th>when</th><th></th></tr></thead>
+            <tbody id="case-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- BAN APPEALS -->
+      <div class="panel">
+        <h2>ban appeals</h2>
+        <p class="dim small">our own replacement for the Dyno appeal form. when someone is banned they get a DM with an <strong>Appeal this ban</strong> button → a form → the appeal is posted to the review channel below (with their ban case) with <strong>Accept</strong> / <strong>Deny</strong> buttons.</p>
+        <table class="kv ticket-config">
+          <tr><td>accepting appeals</td><td><label class="inline-check"><input type="checkbox" id="bapl-enabled" /> show the appeal button in ban DMs</label></td></tr>
+          <tr><td>review channel</td><td><input type="text" id="bapl-review" placeholder="channel id appeals are posted to…" maxlength="20" /></td></tr>
+          <tr><td>ping role on new appeal</td><td><input type="text" id="bapl-ping" placeholder="role id (optional — no ping by default)…" maxlength="20" /></td></tr>
+          <tr><td>invite link (sent on approval)</td><td><input type="text" id="bapl-invite" placeholder="https://discord.gg/… (optional)" maxlength="200" /></td></tr>
+        </table>
+        <div class="row-actions">
+          <button id="bapl-config-save">save appeals config</button>
+        </div>
+        <h3 style="margin:14px 0 6px;">appeals <span class="dim small" id="bapl-count"></span></h3>
+        <div class="table-scroll">
+          <table class="case-table">
+            <thead><tr><th>#</th><th>user</th><th>case</th><th>status</th><th>when</th><th>decided by</th></tr></thead>
+            <tbody id="bapl-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TICKETS TAB -->
+    <section class="pane" data-pane="tickets">
+      <div class="panel">
+        <h2>ticket config</h2>
+        <p class="dim small">channel/role IDs the ticket system uses. tickets are visible to the mod tier (manager/hmod/mod) plus the tickets-admin role below.</p>
+        <table class="kv ticket-config">
+          <tr><td>default tickets category</td><td><input type="text" id="tk-category" placeholder="fallback category id (per-type can override)…" maxlength="20" /></td></tr>
+          <tr><td>log channel</td><td><input type="text" id="tk-log" placeholder="transcript log channel id…" maxlength="20" /></td></tr>
+          <tr><td>tickets-admin role</td><td><input type="text" id="tk-adminrole" placeholder="role id…" maxlength="20" /></td></tr>
+          <tr><td>ping role on open</td><td><input type="text" id="tk-pingrole" placeholder="role id (optional — no role ping by default)…" maxlength="20" /></td></tr>
+          <tr><td>max open per user</td><td><input type="number" id="tk-maxopen" min="1" max="10" value="1" /></td></tr>
+        </table>
+        <div class="row-actions">
+          <button id="tk-config-save">save config</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>panel <span class="dim small">(components v2)</span></h2>
+        <p class="dim small">the message users see, rendered with Discord <strong>Components V2</strong>. edit the whole embed below — markdown works in the description (incl. <code>-# small text</code> for footers). then post (or re-post to update the live panel).</p>
+        <label>panel title</label>
+        <input type="text" id="tk-panel-title" maxlength="240" placeholder="Support Tickets" />
+        <label>panel description (markdown)</label>
+        <textarea id="tk-panel-desc" maxlength="1800" placeholder="Need help? Pick a category below…"></textarea>
+        <label>accent color (hex)</label>
+        <input type="text" id="tk-panel-color" maxlength="7" placeholder="#3aa2ff" />
+        <label>thumbnail image url (optional, shown top-right)</label>
+        <input type="text" id="tk-panel-thumb" maxlength="500" placeholder="https://…" />
+        <label>large image url (optional, shown below text)</label>
+        <input type="text" id="tk-panel-image" maxlength="500" placeholder="https://…" />
+        <label>panel channel id</label>
+        <input type="text" id="tk-panel-channel" maxlength="20" placeholder="channel to post the panel in…" />
+
+        <h3 style="margin:14px 0 6px;">ticket types</h3>
+        <ul id="tk-types" class="ticket-types"></ul>
+        <div class="add-row">
+          <input type="text" id="tk-type-label" placeholder="label (e.g. Support)" maxlength="80" />
+          <input type="text" id="tk-type-desc" placeholder="description (optional)" maxlength="90" />
+          <input type="text" id="tk-type-emoji" placeholder="emoji" maxlength="8" style="max-width:80px;" />
+          <button id="tk-type-add">add type</button>
+        </div>
+
+        <div class="row-actions">
+          <button id="tk-panel-save">save panel</button>
+          <button class="ghost" id="tk-panel-post">post / update panel</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>tickets <span class="dim small" id="tk-count"></span></h2>
+        <div class="table-scroll">
+          <table class="case-table">
+            <thead><tr><th>#</th><th>type</th><th>opener</th><th>status</th><th>opened</th><th>closed</th><th></th></tr></thead>
+            <tbody id="tk-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- APPLICATIONS (separate from tickets; channels are managers-only) -->
+      <div class="panel">
+        <h2>applications</h2>
+        <p class="dim small">applications are separate from tickets and their channels are visible to <strong>managers only</strong>. open/close each type with <code>/openapp</code> or the toggle below, then post the applications panel.</p>
+
+        <h3 style="margin:10px 0 6px;">applications panel <span class="dim small">(components v2)</span></h3>
+        <label>panel title</label>
+        <input type="text" id="ap-panel-title" maxlength="240" placeholder="Applications" />
+        <label>panel description (markdown)</label>
+        <textarea id="ap-panel-desc" maxlength="1800" placeholder="Open applications are listed below…"></textarea>
+        <label>accent color (hex)</label>
+        <input type="text" id="ap-panel-color" maxlength="7" placeholder="#3aa2ff" />
+        <label>applications panel channel id</label>
+        <input type="text" id="ap-panel-channel" maxlength="20" placeholder="channel to post the applications panel in…" />
+        <div class="row-actions">
+          <button id="ap-panel-save">save</button>
+          <button class="ghost" id="ap-panel-post">post / update applications panel</button>
+        </div>
+
+        <h3 style="margin:14px 0 6px;">application types</h3>
+        <ul id="ap-list" class="ticket-types"></ul>
+      </div>
+    </section>
+
+    <!-- ECONOMY TAB (standalone coin economy — separate from bobby/ollama) -->
+    <section class="pane" data-pane="economy">
+      <div class="panel">
+        <h2>economy config</h2>
+        <p class="dim small">standalone coin economy — separate from bobby/ollama. payouts &amp; cooldowns below; balances live in <code>data/economy.sqlite</code>.</p>
+        <table class="kv">
+          <tr><td>enabled</td><td><label class="inline-check"><input type="checkbox" id="eco-enabled" /> economy commands active</label></td></tr>
+          <tr><td>currency name</td><td><input type="text" id="eco-currency-name" placeholder="coins" maxlength="30" /></td></tr>
+          <tr><td>currency emoji</td><td><input type="text" id="eco-currency-emoji" placeholder="🪙 or &lt;:name:id&gt;" maxlength="64" /></td></tr>
+          <tr><td>daily amount</td><td><input type="number" id="eco-daily-amount" min="0" /></td></tr>
+          <tr><td>daily streak bonus (per day)</td><td><input type="number" id="eco-daily-bonus" min="0" /></td></tr>
+          <tr><td>daily streak cap (days)</td><td><input type="number" id="eco-daily-streakmax" min="0" /></td></tr>
+          <tr><td>work payout min</td><td><input type="number" id="eco-work-min" min="0" /></td></tr>
+          <tr><td>work payout max</td><td><input type="number" id="eco-work-max" min="0" /></td></tr>
+          <tr><td>work cooldown (minutes)</td><td><input type="number" id="eco-work-cooldown" min="0" /></td></tr>
+        </table>
+        <div class="row-actions"><button id="eco-config-save">save config</button></div>
+      </div>
+
+      <div class="panel">
+        <h2>coin drops</h2>
+        <p class="dim small">occasionally drops a claimable bag of coins in one of the channels below — first to hit <strong>Grab it!</strong> wins.</p>
+        <table class="kv">
+          <tr><td>drops enabled</td><td><label class="inline-check"><input type="checkbox" id="eco-drops-enabled" /> post random drops</label></td></tr>
+          <tr><td>drop channels</td><td><input type="text" id="eco-drops-channels" placeholder="channel ids, comma or space separated…" /></td></tr>
+          <tr><td>drop min</td><td><input type="number" id="eco-drops-min" min="1" /></td></tr>
+          <tr><td>drop max</td><td><input type="number" id="eco-drops-max" min="1" /></td></tr>
+          <tr><td>interval min (minutes)</td><td><input type="number" id="eco-drops-imin" min="1" /></td></tr>
+          <tr><td>interval max (minutes)</td><td><input type="number" id="eco-drops-imax" min="1" /></td></tr>
+        </table>
+        <div class="row-actions"><button id="eco-drops-save">save drops</button></div>
+      </div>
+
+      <div class="panel">
+        <h2>role shop</h2>
+        <p class="dim small">items members buy with <code>/buy &lt;id&gt;</code>. each grants a role on purchase.</p>
+        <ul id="eco-shop" class="ticket-types"></ul>
+        <div class="add-row">
+          <input type="text" id="eco-shop-id" placeholder="id (e.g. vip)" maxlength="40" style="max-width:110px;" />
+          <input type="text" id="eco-shop-name" placeholder="name" maxlength="80" />
+          <input type="text" id="eco-shop-role" placeholder="role id" maxlength="20" style="max-width:150px;" />
+          <input type="number" id="eco-shop-price" placeholder="price" min="0" style="max-width:100px;" />
+          <input type="number" id="eco-shop-qty" placeholder="qty (0=∞)" min="0" style="max-width:100px;" />
+          <input type="text" id="eco-shop-desc" placeholder="description (optional)" maxlength="200" />
+          <button id="eco-shop-add">add item</button>
+        </div>
+        <div class="row-actions"><button id="eco-shop-save">save shop</button></div>
+      </div>
+
+      <div class="panel">
+        <h2>balances <span class="dim small" id="eco-bal-summary"></span></h2>
+        <div class="add-row">
+          <input type="text" id="eco-adj-user" placeholder="user id" maxlength="20" style="max-width:150px;" />
+          <input type="number" id="eco-adj-amount" placeholder="amount" min="0" style="max-width:110px;" />
+          <button id="eco-adj-give">give</button>
+          <button id="eco-adj-take">take</button>
+          <button id="eco-adj-set">set</button>
+        </div>
+        <div class="table-scroll">
+          <table class="case-table">
+            <thead><tr><th>#</th><th>user</th><th>wallet</th><th>bank</th><th>total</th><th></th></tr></thead>
+            <tbody id="eco-bal-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUTO ROLES TAB (link roles: gain a trigger -> add roles; lose it -> remove roles) -->
+    <section class="pane" data-pane="autoroles">
+      <div class="panel">
+        <h2>auto roles</h2>
+        <p class="dim small">automatically manage roles based on another role. <strong>on gain</strong>: when a member <em>receives</em> the trigger role, bobby adds the linked roles. <strong>on lose</strong>: when the trigger role is <em>removed</em> from a member, bobby removes the linked roles. bobby needs <strong>Manage Roles</strong> and must sit <strong>above</strong> every role it manages in the role list.</p>
+        <table class="kv">
+          <tr><td>enabled</td><td><label class="inline-check"><input type="checkbox" id="ar-enabled" /> auto-role rules active</label></td></tr>
+        </table>
+        <div class="row-actions"><button id="ar-enabled-save">save</button></div>
+      </div>
+
+      <div class="panel">
+        <h2>rules <span class="dim small" id="ar-count"></span></h2>
+        <p class="dim small">rules apply going forward (as roles change). to grant linked roles to people who <em>already</em> have a trigger role, use <strong>sync existing holders</strong> — that only adds roles, it never removes any.</p>
+        <ul id="ar-rules" class="ticket-types"></ul>
+
+        <h3 style="margin:14px 0 6px;">add a rule</h3>
+        <div class="add-row">
+          <input type="text" id="ar-trigger" placeholder="trigger role id" maxlength="20" list="ar-roles-list" style="max-width:180px;" />
+          <input type="text" id="ar-add" placeholder="add role ids on gain (comma/space separated)" />
+          <input type="text" id="ar-remove" placeholder="remove role ids on lose (comma/space separated)" />
+          <button id="ar-rule-add">add rule</button>
+        </div>
+        <datalist id="ar-roles-list"></datalist>
+        <p class="dim small">tip: the trigger box suggests this server's roles (name + id) — pick one or paste an id. the add/remove boxes take role ids (comma or space separated).</p>
+
+        <div class="row-actions">
+          <button id="ar-rules-save">save rules</button>
+          <button class="ghost" id="ar-sync-btn">sync existing holders</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- DANGER TAB -->
+    <section class="pane" data-pane="danger">
+      <div class="panel danger-panel">
+        <h2>nuclear options</h2>
+        <p class="dim">these actions are <strong>destructive</strong> and cannot be undone.</p>
+        <div class="row-actions">
+          <button class="warn" id="wipe-all-btn">wipe ALL facts (user + group + self + names)</button>
+          <button class="danger" id="wipe-everything-btn">WIPE EVERYTHING (facts + conversations + group buffer + talkers — fresh start)</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Case edit modal -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal">
+      <h3 id="modal-title">edit case</h3>
+      <div id="modal-body"></div>
+      <div class="row-actions" style="justify-content:flex-end;">
+        <button class="ghost" id="modal-cancel">cancel</button>
+        <button id="modal-save">save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
